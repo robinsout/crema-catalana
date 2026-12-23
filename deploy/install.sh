@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs or updates the sync server on this machine. Idempotent. Run as root.
 #   deploy/install.sh              full install (scripts/deploy-sync.sh copies the files and runs it)
-#   deploy/install.sh --node-only  latest Node 24 patch; restarts the service only if Node changed
+#   deploy/install.sh --node-only  latest Node 24 patch; restarts the service only if Node changed,
+#                                  then deletes old patches (deploy/prune-node.sh)
 #                                  (run weekly by quadern-sync-update.timer)
 set -euo pipefail
 
@@ -42,6 +43,12 @@ health() {
   curl -fsS http://127.0.0.1:8787/v1/health; echo
 }
 
+# Only after health: until the service answers on the new Node, the old one stays on disk.
+prune_node() {
+  echo "==> Old Node $NODE_MAJOR versions"
+  bash "$APP/deploy/prune-node.sh" "$NODE_MAJOR"
+}
+
 node_only() {
   echo "==> Node $NODE_MAJOR"
   if [ "$(ensure_node)" = changed ]; then
@@ -49,6 +56,7 @@ node_only() {
     echo "    restarted on the new Node"
   fi
   health
+  prune_node
 }
 
 full() {
@@ -91,6 +99,7 @@ full() {
 
   echo "==> Health"
   health
+  prune_node
 }
 
 case "${1:-}" in
